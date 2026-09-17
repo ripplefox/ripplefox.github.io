@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0b0f" />
+  <title>RippleFox · XLM Gateway</title>
+  <style>
+    :root {
+      --bg-primary:    #0b0b0f;
+      --bg-elevated:   #131318;
+      --text-primary:  #ffffff;
+      --text-secondary:#86868b;
+      --text-muted:    #5a5a63;
+      --accent:        #00ff66;
+      --accent-soft:   rgba(0, 255, 102, 0.12);
+      --accent-glow:   rgba(0, 255, 102, 0.35);
+      --border:        rgba(255, 255, 255, 0.08);
+      --border-hover:  rgba(255, 255, 255, 0.18);
+      --warn:          #ffb547;
+      --warn-soft:     rgba(255, 181, 71, 0.12);
+      --danger:        #ff8888;
+      --danger-soft:   rgba(255, 80, 80, 0.12);
+      --ease:          cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-smooth:   cubic-bezier(0.4, 0, 0.2, 1);
+      --font-sans:     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                       "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei",
+                       sans-serif;
+      --font-mono:     ui-monospace, "SF Mono", "Cascadia Code", Monaco, Menlo, Consolas, monospace;
+      --navbar-h:     68px;     /* fixed navbar height + breathing room */
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      min-height: 100vh;
+      position: relative;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; }
+
+    /* ambient background */
+    body::before {
+      content: ""; position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 70% 45% at 50% -10%, rgba(0, 255, 102, 0.08), transparent 60%),
+        radial-gradient(ellipse 50% 35% at 90% 90%, rgba(0, 255, 102, 0.03), transparent 60%);
+      pointer-events: none; z-index: -1;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding-left: 24px;
+      padding-right: 24px;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      padding: 18px 0;
+      background-color: rgba(11, 11, 15, 0.96);
+      -webkit-backdrop-filter: saturate(180%) blur(18px);
+              backdrop-filter: saturate(180%) blur(18px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .logo {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-size: 15px; font-weight: 600; letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+    .logo-img {
+      height: 28px; width: auto; max-width: 140px; display: block; object-fit: contain;
+      filter: drop-shadow(0 0 10px rgba(0, 255, 102, 0.18));
+    }
+    .nav-back {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; font-size: 13px;
+      color: var(--text-secondary);
+      border: 1px solid var(--border); border-radius: 999px;
+      transition: all 0.2s var(--ease-smooth);
+    }
+    .nav-back:hover { color: var(--text-primary); border-color: var(--border-hover); background: rgba(255,255,255,0.03); }
+
+    /* Main */
+    main { padding: 100px 24px 80px; }
+
+    .page-header { margin-bottom: 40px; }
+    .page-eyebrow {
+      display: inline-block; font-size: 12px;
+      letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 14px;
+    }
+    .page-title {
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 700; letter-spacing: -0.025em;
+      line-height: 1.08; margin-bottom: 10px;
+    }
+    .page-subtitle { font-size: 15.5px; color: var(--text-secondary); }
+
+    /* Panels */
+    .panel {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.025) 0%, rgba(255,255,255,0) 60%),
+        rgba(255, 255, 255, 0.01);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      margin-bottom: 22px;
+      transition: border-color 0.3s var(--ease-smooth);
+    }
+    .panel:hover { border-color: var(--border-hover); }
+
+    .panel-title {
+      font-size: 18px; font-weight: 600; letter-spacing: -0.01em;
+      margin-bottom: 18px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .panel-title .num {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      border: 1px solid rgba(0, 255, 102, 0.2);
+      color: var(--accent);
+      font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* Instruction block */
+    .instr {
+      padding: 18px 22px;
+      background: var(--warn-soft);
+      border: 1px solid rgba(255, 181, 71, 0.22);
+      border-radius: 14px;
+      font-size: 14.5px;
+      line-height: 1.75;
+    }
+    .instr strong { color: var(--warn); font-weight: 600; }
+    .instr code {
+      font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 3px 9px; border-radius: 6px;
+      font-size: 13px; word-break: break-all;
+      color: var(--text-primary);
+      border: 1px solid rgba(255,255,255,0.06);
+      user-select: all;
+    }
+    .instr .copy-mini {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px;
+      margin-left: 6px; vertical-align: middle;
+      background: transparent; border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text-secondary); border-radius: 6px;
+      cursor: pointer; font-size: 11px;
+      transition: all 0.15s var(--ease-smooth);
+    }
+    .instr .copy-mini:hover { color: var(--text-primary); border-color: var(--border-hover); }
+    .instr .copy-mini.copied { color: var(--accent); border-color: var(--accent); }
+
+    .instr-en {
+      margin-top: 10px; padding-top: 10px;
+      border-top: 1px dashed rgba(255,255,255,0.08);
+      color: var(--text-secondary); font-size: 13px;
+    }
+
+    /* Form */
+    .form-row { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .input {
+      flex: 1 1 280px; min-width: 0;
+      padding: 14px 18px;
+      font-size: 14px; font-family: var(--font-mono);
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.2s var(--ease-smooth), background 0.2s var(--ease-smooth);
+    }
+    .input::placeholder { color: var(--text-muted); font-family: var(--font-sans); }
+    .input:focus { border-color: var(--accent); background: rgba(0, 255, 102, 0.04); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 14px 22px;
+      font-size: 14px; font-weight: 600; line-height: 1;
+      color: #000;
+      background: var(--accent);
+      border: 1px solid transparent;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.3s var(--ease-smooth),
+                  box-shadow 0.3s var(--ease-smooth),
+                  background 0.3s var(--ease-smooth),
+                  border-color 0.3s var(--ease-smooth),
+                  color 0.3s var(--ease-smooth);
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      transform: scale(1.03);
+      box-shadow: 0 0 0 1px rgba(0, 255, 102, 0.4),
+                  0 0 24px var(--accent-glow);
+    }
+    .btn:active:not(:disabled) { transform: scale(0.99); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text-primary);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--border-hover);
+      background: rgba(255, 255, 255, 0.04);
+      box-shadow: none;
+    }
+
+    /* Result panel */
+    .result {
+      margin-top: 16px;
+      padding: 16px 20px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(0, 255, 102, 0.22);
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      display: none;
+    }
+    .result.show { display: block; }
+    .result.error {
+      background: var(--danger-soft);
+      border-color: rgba(255, 80, 80, 0.22);
+      color: var(--danger);
+    }
+    .result .label {
+      font-size: 11px; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.12em;
+      margin-bottom: 6px;
+      font-family: var(--font-sans);
+    }
+    .result .value {
+      color: var(--accent);
+      font-size: 22px; font-weight: 600;
+      word-break: break-all;
+      letter-spacing: 0.02em;
+    }
+    .result.error .value { color: var(--danger); font-size: 14px; }
+
+    /* History */
+    .history-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+    .history-meta {
+      font-size: 12px; color: var(--text-muted);
+      margin-bottom: 12px; letter-spacing: 0.05em;
+      min-height: 16px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.01);
+    }
+    .table-wrap::-webkit-scrollbar { height: 8px; }
+    .table-wrap::-webkit-scrollbar-track { background: transparent; }
+    .table-wrap::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 640px; }
+    th {
+      text-align: left;
+      padding: 14px 18px;
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--text-secondary); font-weight: 500;
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255, 255, 255, 0.025); }
+    td.wallet { color: var(--text-primary); font-size: 13px; }
+    td.wallet[title] { cursor: help; }
+
+    /* Status pill */
+    .status {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px; font-weight: 500;
+      letter-spacing: 0.05em;
+      font-family: var(--font-sans);
+      white-space: nowrap;
+    }
+    .status::before {
+      content: ""; width: 5px; height: 5px; border-radius: 50%;
+      background: currentColor;
+    }
+    .status-success, .status-completed, .status-confirmed,
+    .status-paid, .status-successful {
+      background: var(--accent-soft); color: var(--accent);
+    }
+    .status-pending, .status-processing, .status-waiting,
+    .status-pending-payment {
+      background: var(--warn-soft); color: var(--warn);
+    }
+    .status-failed, .status-error, .status-rejected,
+    .status-cancelled, .status-expired {
+      background: var(--danger-soft); color: var(--danger);
+    }
+
+    .empty-row td {
+      text-align: center;
+      padding: 36px 18px;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+    }
+
+        /* Deposit notice (under memo input) */
+    .deposit-notice {
+      margin-top: 16px;
+      padding: 16px 20px;
+      background: var(--warn-soft);
+      border: 1px solid rgba(255, 181, 71, 0.22);
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .deposit-notice .lead {
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+    .deposit-notice .lead strong { color: var(--text-primary); font-weight: 600; }
+    .deposit-notice .addr {
+      font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      border: 1px solid rgba(255,255,255,0.06);
+      word-break: break-all;
+      user-select: all;
+      display: inline-block;
+      margin: 0 2px;
+    }
+    .deposit-notice ol {
+      margin: 8px 0 0 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: notice;
+    }
+    .deposit-notice ol li {
+      position: relative;
+      padding-left: 26px;
+      counter-increment: notice;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+    .deposit-notice ol li::before {
+      content: counter(notice);
+      position: absolute;
+      left: 0; top: 2px;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: rgba(255, 181, 71, 0.18);
+      color: var(--warn);
+      font-size: 11px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-sans);
+    }
+    .deposit-notice ol li strong { color: var(--warn); font-weight: 600; }
+
+    /* Responsive */
+    @media (max-width: 720px) {
+    @media (max-width: 720px) {
+      main { padding: 110px 16px 60px; }
+      .page-header { margin-bottom: 28px; }
+      .panel { padding: 22px 18px; border-radius: 16px; }
+      .panel-title { font-size: 16px; }
+      .form-row { flex-direction: column; }
+      .input { font-size: 13px; padding: 12px 14px; }
+      .btn { padding: 12px 18px; width: 100%; }
+      .history-actions { flex-direction: column; }
+      .history-actions .btn { width: 100%; }
+      th, td { padding: 12px 12px; font-size: 12px; }
+      .nav-inner { gap: 10px; }
+      .logo-img { height: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="logo" aria-label="RippleFox">
+        <img src="images/logo_ripplefox.png" alt="" class="logo-img" />
+      </a>
+      <a href="index.html" class="nav-back" aria-label="Back to home">
+        <span aria-hidden="true">←</span> Back
+      </a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <header class="page-header">
+      <span class="page-eyebrow">Stellar Bridge</span>
+      <h1 class="page-title">XLM Gateway</h1>
+      <p class="page-subtitle">Stellar ↔ Ripple recharge & history</p>
+    </header>
+
+    <!-- =====================================================
+         Panel 1 — Instructions
+         ===================================================== -->
+    <section class="panel" aria-labelledby="p1">
+      <h2 class="panel-title" id="p1">
+        <span class="num">1</span>
+        Before you deposit
+      </h2>
+      <div class="instr">
+        <p>
+          <strong>充值 XLM 前，请先添加 XLM 资产。</strong>
+          发行地址为：
+          <code id="issuerAddr">rKiCet8SdvWxPXnAgYarFUXMh1zCPz432Y</code>
+          <button class="copy-mini" id="copyBtn" type="button" aria-label="Copy issuer address">⧉</button>
+        </p>
+        <p class="instr-en">
+          Add the XLM trustline using the issuing address above before sending any XLM to your gateway wallet.
+        </p>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         Panel 2 — Get memo id
+         ===================================================== -->
+    <section class="panel" aria-labelledby="p2">
+      <h2 class="panel-title" id="p2">
+        <span class="num">2</span>
+        Get deposit memo ID
+      </h2>
+      <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 14px;">
+        Enter your Ripple address to retrieve the memo tag you must include when sending XLM.
+      </p>
+      <div class="form-row">
+        <input
+          type="text"
+          id="rippleAddress"
+          class="input"
+          placeholder="rXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+          autocomplete="off"
+          spellcheck="false" />
+        <button id="getMemoBtn" class="btn" type="button">获取 memo id</button>
+      </div>
+      <div id="memoResult" class="result" role="status" aria-live="polite">
+        <div class="label">Memo Tag</div>
+        <div class="value" id="memoValue"></div>
+      </div>
+
+      <div class="deposit-notice" role="note">
+        <p class="lead">
+          发送 <strong>XLM</strong> 到
+          <span class="addr">GCLDH6L6FBLTD3H3B23D6TIFVVTFBLZMNBC3ZOI6FGI5GPQROL4FOXIN</span>
+        </p>
+        <ol>
+          <li>必须附有上面得到的 <strong>memo id</strong>，否则充值无法到账。</li>
+          <li>最小充值额为 <strong>1 XLM</strong>，低于此金额的转账不会被处理。</li>
+          <li>Min. 1 XLM & Memo Required</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         Panel 3 — History
+         ===================================================== -->
+    <section class="panel" aria-labelledby="p3">
+      <h2 class="panel-title" id="p3">
+        <span class="num">3</span>
+        Transaction history
+      </h2>
+      <div class="history-actions">
+        <button id="depositBtn" class="btn btn-secondary" type="button">充值历史</button>
+        <button id="withdrawBtn" class="btn btn-secondary" type="button">提现历史</button>
+      </div>
+      <div id="historyMeta" class="history-meta">Pick a button above to load history.</div>
+      <div class="table-wrap">
+        <table id="historyTable">
+          <thead>
+            <tr>
+              <th>Wallet</th>
+              <th>Tag</th>
+              <th>Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr class="empty-row">
+              <td colspan="4">No data loaded yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------- helpers ---------- */
+      function $(id) { return document.getElementById(id); }
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      function setBusy(btn, busy) {
+        if (!btn) return;
+        if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+        btn.disabled = !!busy;
+        btn.textContent = busy ? 'Loading…' : btn.dataset.label;
+      }
+
+      function truncate(str, head, tail) {
+        var s = String(str == null ? '' : str);
+        if (s.length <= head + tail + 1) return s;
+        return s.substring(0, head) + '…' + s.substring(s.length - tail);
+      }
+
+      /* ---------- copy button ---------- */
+      var copyBtn = $('copyBtn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          var addr = ($('issuerAddr').textContent || '').trim();
+          var done = function () {
+            copyBtn.classList.add('copied');
+            copyBtn.textContent = '✓';
+            setTimeout(function () {
+              copyBtn.classList.remove('copied');
+              copyBtn.textContent = '⧉';
+            }, 1400);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(addr).then(done).catch(function () {
+              window.prompt('Copy this address:', addr);
+            });
+          } else {
+            window.prompt('Copy this address:', addr);
+          }
+        });
+      }
+
+      /* ============================================================
+         1) Get memo id
+            GET https://ripplefox.com/data/tag/{ripple_address}
+            -> { tag: <value> } or { error: "..." }
+         ============================================================ */
+      var rippleInput = $('rippleAddress');
+      var getMemoBtn  = $('getMemoBtn');
+      var memoResult  = $('memoResult');
+      var memoValue   = $('memoValue');
+
+      function showMemoValue(tag) {
+        memoResult.classList.remove('error');
+        memoResult.classList.add('show');
+        memoValue.textContent = String(tag);
+      }
+      function showMemoError(msg) {
+        memoResult.classList.add('error', 'show');
+        memoValue.textContent = String(msg);
+      }
+      function hideMemo() {
+        memoResult.classList.remove('show', 'error');
+        memoValue.textContent = '';
+      }
+
+      function fetchMemo() {
+        var addr = (rippleInput.value || '').trim();
+        if (!addr) {
+          showMemoError('Please enter a Ripple address.');
+          rippleInput.focus();
+          return;
+        }
+        hideMemo();
+        setBusy(getMemoBtn, true);
+        var url = 'https://ripplefox.com/data/tag/' + encodeURIComponent(addr);
+        fetch(url, { headers: { 'Accept': 'application/json' } })
+          .then(function (r) {
+            return r.text().then(function (txt) {
+              var data = null;
+              try { data = txt ? JSON.parse(txt) : null; } catch (_) { /* ignore */ }
+              return { ok: r.ok, status: r.status, data: data, raw: txt };
+            });
+          })
+          .then(function (resp) {
+            if (resp.data && typeof resp.data.error === 'string' && resp.data.error) {
+              showMemoError(resp.data.error);
+            } else if (resp.data && (resp.data.tag !== undefined && resp.data.tag !== null && resp.data.tag !== '')) {
+              showMemoValue(resp.data.tag);
+            } else if (!resp.ok) {
+              showMemoError('HTTP ' + resp.status + (resp.data && resp.data.message ? ' — ' + resp.data.message : ''));
+            } else {
+              showMemoError('Unexpected response: ' + (resp.raw || JSON.stringify(resp.data)));
+            }
+          })
+          .catch(function (e) {
+            showMemoError('Network error: ' + (e && e.message ? e.message : String(e)));
+          })
+          .then(function () { setBusy(getMemoBtn, false); });
+      }
+
+      getMemoBtn.addEventListener('click', fetchMemo);
+      rippleInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); fetchMemo(); }
+      });
+
+      /* ============================================================
+         2) History tables
+            GET https://ripplefox.com/data/history/stellar2ripple
+            GET https://ripplefox.com/data/history/ripple2stellar
+            Response: { data: [ { counterparty, tag, tx_date, status }, ... ] }
+         ============================================================ */
+      var depositBtn  = $('depositBtn');
+      var withdrawBtn = $('withdrawBtn');
+      var historyBody = $('historyBody');
+      var historyMeta = $('historyMeta');
+
+      function escapeStatus(s) {
+        return String(s).toLowerCase().replace(/[^a-z0-9]/g, '-');
+      }
+
+      function renderHistory(rows) {
+        historyBody.innerHTML = '';
+        if (!rows || !rows.length) {
+          historyBody.innerHTML = '<tr class="empty-row"><td colspan="4">No transactions found.</td></tr>';
+          return;
+        }
+        var html = '';
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i] || {};
+          var wallet = truncate(r.counterparty || '—', 6, 4);
+          var tag    = (r.tag !== undefined && r.tag !== null && r.tag !== '') ? String(r.tag) : '—';
+          var date   = (r.tx_date !== undefined && r.tx_date !== null && r.tx_date !== '') ? String(r.tx_date) : '—';
+          var status = (r.status !== undefined && r.status !== null && r.status !== '') ? String(r.status) : 'unknown';
+          var cls    = 'status-' + escapeStatus(status);
+
+          html += '<tr>';
+          html += '<td class="wallet" title="' + escapeHtml(r.counterparty || '') + '">' + escapeHtml(wallet) + '</td>';
+          html += '<td>' + escapeHtml(tag) + '</td>';
+          html += '<td>' + escapeHtml(date) + '</td>';
+          html += '<td><span class="status ' + cls + '">' + escapeHtml(status) + '</span></td>';
+          html += '</tr>';
+        }
+        historyBody.innerHTML = html;
+      }
+
+      function setErrorRow(msg) {
+        historyBody.innerHTML = '<tr class="empty-row"><td colspan="4">' + escapeHtml(msg) + '</td></tr>';
+      }
+
+      function loadHistory(url, label, primaryBtn) {
+        // 1) Clear the table before the call (per spec)
+        historyMeta.textContent = 'Loading ' + label + ' history…';
+        historyBody.innerHTML = '<tr class="empty-row"><td colspan="4">Loading…</td></tr>';
+
+        // Disable both buttons during the request
+        setBusy(depositBtn, true);
+        setBusy(withdrawBtn, true);
+
+        fetch(url, { headers: { 'Accept': 'application/json' } })
+          .then(function (r) {
+            return r.text().then(function (txt) {
+              var data = null;
+              try { data = txt ? JSON.parse(txt) : null; } catch (_) {}
+              return { ok: r.ok, status: r.status, data: data, raw: txt };
+            });
+          })
+          .then(function (resp) {
+            if (!resp.ok && !resp.data) {
+              setErrorRow('HTTP ' + resp.status);
+              historyMeta.textContent = label + ' history · error';
+              return;
+            }
+            if (resp.data && typeof resp.data.error === 'string' && resp.data.error) {
+              setErrorRow(resp.data.error);
+              historyMeta.textContent = label + ' history · error';
+              return;
+            }
+            var rows = (resp.data && Array.isArray(resp.data.data)) ? resp.data.data : [];
+            renderHistory(rows);
+            historyMeta.textContent = label + ' history · ' + rows.length + ' record' + (rows.length === 1 ? '' : 's');
+          })
+          .catch(function (e) {
+            setErrorRow('Network error: ' + (e && e.message ? e.message : String(e)));
+            historyMeta.textContent = label + ' history · error';
+          })
+          .then(function () {
+            setBusy(depositBtn, false);
+            setBusy(withdrawBtn, false);
+          });
+      }
+
+      depositBtn.addEventListener('click', function () {
+        loadHistory('https://ripplefox.com/data/history/stellar2ripple', 'Deposit', depositBtn);
+      });
+      withdrawBtn.addEventListener('click', function () {
+        loadHistory('https://ripplefox.com/data/history/ripple2stellar', 'Withdrawal', withdrawBtn);
+      });
+    })();
+  </script>
+</body>
+</html>
+
+
+
