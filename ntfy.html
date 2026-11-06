@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ntfy 极简客户端</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: #f2f4f7;
+      color: #222;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+    /* 顶部栏 */
+    .header {
+      background-color: #2c7a7b;
+      color: #ffffff;
+      padding: 12px 12px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      height: 50px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .header-title {
+      font-size: 17px;
+      font-weight: bold;
+      float: left;
+      line-height: 26px;
+    }
+    .header-actions {
+      float: right;
+    }
+    .btn-header {
+      background-color: #234e52;
+      color: #fff;
+      border: none;
+      padding: 5px 9px;
+      font-size: 13px;
+      border-radius: 4px;
+      margin-left: 4px;
+      cursor: pointer;
+    }
+    /* 控制栏 */
+    .toolbar {
+      margin-top: 50px;
+      background-color: #ffffff;
+      padding: 10px 12px;
+      border-bottom: 1px solid #ddd;
+      overflow: hidden;
+    }
+    .toolbar-item {
+      float: left;
+      width: 50%;
+      padding-right: 5px;
+    }
+    .toolbar-item:last-child {
+      padding-right: 0;
+      padding-left: 5px;
+    }
+    .toolbar label {
+      display: block;
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 4px;
+    }
+    select, input[type="text"], input[type="password"], textarea {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background-color: #fff;
+      color: #333;
+      font-family: inherit;
+    }
+    select, input[type="text"], input[type="password"] {
+      height: 36px;
+    }
+    textarea {
+      height: 76px;
+      resize: vertical;
+    }
+    /* 状态提示与操作条 */
+    .status-bar {
+      background-color: #e6fffa;
+      color: #234e52;
+      font-size: 12px;
+      padding: 7px 12px;
+      border-bottom: 1px solid #b2f5ea;
+      overflow: hidden;
+    }
+    .status-error {
+      background-color: #fff5f5;
+      color: #c53030;
+      border-bottom-color: #feb2b2;
+    }
+    .status-text {
+      float: left;
+      line-height: 22px;
+      max-width: 54%;
+      word-wrap: break-word;
+    }
+    .status-actions {
+      float: right;
+    }
+    .btn-status-op {
+      background-color: transparent;
+      color: #2c7a7b;
+      border: 1px solid #2c7a7b;
+      border-radius: 3px;
+      padding: 2px 6px;
+      font-size: 12px;
+      margin-left: 5px;
+      cursor: pointer;
+    }
+    .status-error .btn-status-op {
+      color: #c53030;
+      border-color: #c53030;
+    }
+    /* 折叠面板 (设置 & 发送) */
+    .panel {
+      display: none;
+      background-color: #ffffff;
+      padding: 14px 12px;
+      border-bottom: 2px solid #2c7a7b;
+    }
+    .panel-title {
+      font-size: 15px;
+      font-weight: bold;
+      color: #2c7a7b;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #edf2f7;
+    }
+    .form-group {
+      margin-bottom: 10px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 4px;
+      color: #444;
+    }
+    .form-hint {
+      font-size: 12px;
+      color: #888;
+      margin-top: 3px;
+    }
+    .btn-primary {
+      background-color: #2c7a7b;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      font-size: 15px;
+      border-radius: 4px;
+      width: 100%;
+      cursor: pointer;
+    }
+    .btn-danger {
+      background-color: #e53e3e;
+      color: #fff;
+      border: none;
+      padding: 8px 12px;
+      font-size: 13px;
+      border-radius: 4px;
+      margin-top: 10px;
+      width: 100%;
+      cursor: pointer;
+    }
+    /* 消息列表 */
+    .msg-list {
+      padding: 12px 12px 40px 12px;
+    }
+    /* 未读（新消息）样式 */
+    .msg-card {
+      background-color: #ffffff;
+      border-radius: 6px;
+      padding: 11px 12px;
+      margin-bottom: 11px;
+      border: 1px solid #cbd5e0;
+      border-left: 4px solid #2c7a7b;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      word-wrap: break-word;
+      cursor: pointer;
+    }
+    /* 已读消息样式 */
+    .msg-card.msg-read {
+      background-color: #f8fafc;
+      border-color: #e2e8f0;
+      border-left: 4px solid #cbd5e0;
+      box-shadow: none;
+      cursor: default;
+    }
+    .msg-meta {
+      font-size: 12px;
+      color: #718096;
+      margin-bottom: 6px;
+      overflow: hidden;
+      line-height: 20px;
+    }
+    .badge-new {
+      background-color: #38a169;
+      color: #ffffff;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: bold;
+      float: left;
+      margin-right: 6px;
+    }
+    .msg-topic {
+      background-color: #edf2f7;
+      color: #2d3748;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-weight: bold;
+      float: left;
+    }
+    .msg-read .msg-topic {
+      color: #718096;
+    }
+    .msg-right-meta {
+      float: right;
+    }
+    .msg-time {
+      margin-right: 8px;
+    }
+    .btn-del-msg {
+      background-color: #fff5f5;
+      color: #c53030;
+      border: 1px solid #feb2b2;
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .msg-title {
+      font-weight: bold;
+      font-size: 16px;
+      margin-bottom: 4px;
+      color: #1a202c;
+    }
+    .msg-read .msg-title {
+      font-weight: normal;
+      color: #4a5568;
+    }
+    .msg-body {
+      font-size: 15px;
+      color: #2d3748;
+      white-space: pre-wrap;
+    }
+    .msg-read .msg-body {
+      color: #718096;
+    }
+    .msg-link {
+      display: inline-block;
+      margin-top: 8px;
+      color: #2c7a7b;
+      font-size: 14px;
+      text-decoration: underline;
+    }
+    .empty-tip {
+      text-align: center;
+      color: #888;
+      padding: 40px 20px;
+      font-size: 15px;
+    }
+    .clearfix:after {
+      content: "";
+      display: table;
+      clear: both;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部导航 -->
+  <div class="header clearfix">
+    <div class="header-title">ntfy 客户端</div>
+    <div class="header-actions">
+      <button type="button" class="btn-header" id="btnToggleSend">发送</button>
+      <button type="button" class="btn-header" id="btnRefresh">刷新</button>
+      <button type="button" class="btn-header" id="btnToggleSettings">设置</button>
+    </div>
+  </div>
+
+  <!-- 过滤与刷新频率控制 -->
+  <div class="toolbar clearfix">
+    <div class="toolbar-item">
+      <label for="selectTopic">当前订阅 (Topic)</label>
+      <select id="selectTopic">
+        <option value="__ALL__">全部订阅</option>
+      </select>
+    </div>
+    <div class="toolbar-item">
+      <label for="selectInterval">自动刷新间隔</label>
+      <select id="selectInterval">
+        <option value="0">手动刷新</option>
+        <option value="5000">每 5 秒</option>
+        <option value="15000" selected="selected">每 15 秒</option>
+        <option value="30000">每 30 秒</option>
+        <option value="60000">每 1 分钟</option>
+        <option value="300000">每 5 分钟</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 状态提示与批量操作栏 -->
+  <div id="statusBar" class="status-bar clearfix">
+    <span id="statusText" class="status-text">就绪，请点击右上角“设置”配置服务器</span>
+    <div class="status-actions">
+      <button type="button" class="btn-status-op" id="btnMarkAllRead">全部已读</button>
+      <button type="button" class="btn-status-op" id="btnClearMsgs">清空列表</button>
+    </div>
+  </div>
+
+  <!-- 发送消息面板 -->
+  <div id="sendPanel" class="panel">
+    <div class="panel-title">发送新消息</div>
+    <div class="form-group">
+      <label for="sendTopicSelect">选择目标 Topic</label>
+      <select id="sendTopicSelect"></select>
+    </div>
+    <div class="form-group" id="customTopicGroup" style="display:none;">
+      <label for="sendTopicCustom">自定义 Topic 名称</label>
+      <input type="text" id="sendTopicCustom" placeholder="输入目标 Topic" autocapitalize="off" autocorrect="off">
+    </div>
+    <div class="form-group">
+      <label for="sendTitle">消息标题 (可选)</label>
+      <input type="text" id="sendTitle" placeholder="留空则无标题">
+    </div>
+    <div class="form-group">
+      <label for="sendBody">消息内容</label>
+      <textarea id="sendBody" placeholder="输入要发送的消息内容..."></textarea>
+    </div>
+    <button type="button" class="btn-primary" id="btnDoSend">立即发送</button>
+  </div>
+
+  <!-- 设置面板 -->
+  <div id="settingsPanel" class="panel">
+    <div class="panel-title">服务器与本地账号配置</div>
+    <div class="form-group">
+      <label for="inputServer">服务器地址</label>
+      <input type="text" id="inputServer" placeholder="https://ntfy.sh" value="https://ntfy.sh">
+      <div class="form-hint">自建服务器请填写完整地址，末尾不要加斜杠</div>
+    </div>
+    <div class="form-group">
+      <label for="inputTopics">订阅 Topics (多个请用英文逗号分隔)</label>
+      <input type="text" id="inputTopics" placeholder="例如: alerts, server_status, home">
+    </div>
+    <div class="form-group">
+      <label for="inputUser">用户名 (可选，仅本地保存)</label>
+      <input type="text" id="inputUser" placeholder="无认证请留空" autocapitalize="off" autocorrect="off">
+    </div>
+    <div class="form-group">
+      <label for="inputPass">密码 (可选，仅本地保存)</label>
+      <input type="password" id="inputPass" placeholder="无认证请留空">
+    </div>
+    <button type="button" class="btn-primary" id="btnSaveSettings">保存配置并立即拉取</button>
+    <button type="button" class="btn-danger" id="btnClearLocal">清除本地账号、配置与状态记录</button>
+  </div>
+
+  <!-- 消息展示区 -->
+  <div id="msgList" class="msg-list">
+    <div class="empty-tip">暂无消息</div>
+  </div>
+
+    <script type="text/javascript">
+    (function () {
+      var STORAGE_KEY = 'ntfy_legacy_client_v1';
+      var DISMISSED_KEY = 'ntfy_legacy_dismissed_v1';
+      var READ_KEY = 'ntfy_legacy_read_v1';
+
+      var config = {
+        server: 'https://ntfy.sh',
+        topics: '',
+        username: '',
+        password: '',
+        interval: 15000,
+        activeTopic: '__ALL__'
+      };
+
+      var pollTimer = null;
+      var isFetching = false;
+      var cachedMessages = [];
+      var dismissedIds = [];
+      var readIds = [];
+
+      // DOM 引用
+      var elBtnToggleSend = document.getElementById('btnToggleSend');
+      var elBtnRefresh = document.getElementById('btnRefresh');
+      var elBtnToggleSettings = document.getElementById('btnToggleSettings');
+      var elBtnMarkAllRead = document.getElementById('btnMarkAllRead');
+      var elBtnClearMsgs = document.getElementById('btnClearMsgs');
+
+      var elSendPanel = document.getElementById('sendPanel');
+      var elSettingsPanel = document.getElementById('settingsPanel');
+      var elSelectTopic = document.getElementById('selectTopic');
+      var elSelectInterval = document.getElementById('selectInterval');
+      var elStatusBar = document.getElementById('statusBar');
+      var elStatusText = document.getElementById('statusText');
+      var elMsgList = document.getElementById('msgList');
+
+      // 发送面板 DOM
+      var elSendTopicSelect = document.getElementById('sendTopicSelect');
+      var elCustomTopicGroup = document.getElementById('customTopicGroup');
+      var elSendTopicCustom = document.getElementById('sendTopicCustom');
+      var elSendTitle = document.getElementById('sendTitle');
+      var elSendBody = document.getElementById('sendBody');
+      var elBtnDoSend = document.getElementById('btnDoSend');
+
+      // 设置面板 DOM
+      var elInputServer = document.getElementById('inputServer');
+      var elInputTopics = document.getElementById('inputTopics');
+      var elInputUser = document.getElementById('inputUser');
+      var elInputPass = document.getElementById('inputPass');
+      var elBtnSave = document.getElementById('btnSaveSettings');
+      var elBtnClear = document.getElementById('btnClearLocal');
+
+      function encodeBase64(str) {
+        try {
+          return window.btoa(unescape(encodeURIComponent(str)));
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function escapeHtml(text) {
+        if (!text) return '';
+        return String(text)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function formatTime(unixTimestamp) {
+        if (!unixTimestamp) return '';
+        var d = new Date(unixTimestamp * 1000);
+        var month = ('0' + (d.getMonth() + 1)).slice(-2);
+        var day = ('0' + d.getDate()).slice(-2);
+        var hour = ('0' + d.getHours()).slice(-2);
+        var min = ('0' + d.getMinutes()).slice(-2);
+        var sec = ('0' + d.getSeconds()).slice(-2);
+        return month + '-' + day + ' ' + hour + ':' + min + ':' + sec;
+      }
+
+      function setStatus(text, isError) {
+        elStatusText.innerHTML = escapeHtml(text);
+        if (isError) {
+          elStatusBar.className = 'status-bar status-error clearfix';
+        } else {
+          elStatusBar.className = 'status-bar clearfix';
+        }
+      }
+
+      // 读取本地配置、已删除ID与已读ID
+      function loadConfig() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed.server) config.server = parsed.server;
+            if (typeof parsed.topics === 'string') config.topics = parsed.topics;
+            if (typeof parsed.username === 'string') config.username = parsed.username;
+            if (typeof parsed.password === 'string') config.password = parsed.password;
+            if (typeof parsed.interval !== 'undefined') config.interval = parseInt(parsed.interval, 10);
+            if (parsed.activeTopic) config.activeTopic = parsed.activeTopic;
+          }
+          var rawDismissed = window.localStorage.getItem(DISMISSED_KEY);
+          if (rawDismissed) {
+            var parsedIds = JSON.parse(rawDismissed);
+            if (parsedIds && parsedIds.length) {
+              dismissedIds = parsedIds;
+            }
+          }
+          var rawRead = window.localStorage.getItem(READ_KEY);
+          if (rawRead) {
+            var parsedReadIds = JSON.parse(rawRead);
+            if (parsedReadIds && parsedReadIds.length) {
+              readIds = parsedReadIds;
+            }
+          }
+        } catch (e) {
+          setStatus('读取本地配置失败（请关闭无痕浏览模式）', true);
+        }
+
+        elInputServer.value = config.server;
+        elInputTopics.value = config.topics;
+        elInputUser.value = config.username;
+        elInputPass.value = config.password;
+        elSelectInterval.value = String(config.interval);
+
+        rebuildTopicDropdown();
+      }
+
+      function saveConfig() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+        } catch (e) {
+          setStatus('保存配置失败，请检查存储权限', true);
+        }
+      }
+
+      function saveDismissedIds() {
+        if (dismissedIds.length > 300) {
+          dismissedIds = dismissedIds.slice(dismissedIds.length - 300);
+        }
+        try {
+          window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(dismissedIds));
+        } catch (e) {}
+      }
+
+      function saveReadIds() {
+        if (readIds.length > 500) {
+          readIds = readIds.slice(readIds.length - 500);
+        }
+        try {
+          window.localStorage.setItem(READ_KEY, JSON.stringify(readIds));
+        } catch (e) {}
+      }
+
+      function isDismissed(id) {
+        if (!id) return false;
+        for (var i = 0; i < dismissedIds.length; i++) {
+          if (dismissedIds[i] === id) return true;
+        }
+        return false;
+      }
+
+      function isRead(id) {
+        if (!id) return false;
+        for (var i = 0; i < readIds.length; i++) {
+          if (readIds[i] === id) return true;
+        }
+        return false;
+      }
+
+      function getTopicList() {
+        if (!config.topics) return [];
+        var parts = config.topics.split(',');
+        var list = [];
+        for (var i = 0; i < parts.length; i++) {
+          var t = parts[i].replace(/^\s+|\s+$/g, '');
+          if (t) {
+            list.push(t);
+          }
+        }
+        return list;
+      }
+
+      function rebuildTopicDropdown() {
+        var list = getTopicList();
+        var filterHtml = '<option value="__ALL__">全部订阅 (' + list.length + ')</option>';
+        var sendHtml = '';
+        var foundActive = (config.activeTopic === '__ALL__');
+
+        for (var i = 0; i < list.length; i++) {
+          var t = list[i];
+          var selected = '';
+          if (t === config.activeTopic) {
+            selected = ' selected="selected"';
+            foundActive = true;
+          }
+          filterHtml += '<option value="' + escapeHtml(t) + '"' + selected + '>' + escapeHtml(t) + '</option>';
+          sendHtml += '<option value="' + escapeHtml(t) + '"' + selected + '>' + escapeHtml(t) + '</option>';
+        }
+
+        if (!foundActive) {
+          config.activeTopic = '__ALL__';
+        }
+        elSelectTopic.innerHTML = filterHtml;
+
+        sendHtml += '<option value="__CUSTOM__">+ 手动输入其他 Topic...</option>';
+        elSendTopicSelect.innerHTML = sendHtml;
+        toggleCustomTopicInput();
+      }
+
+      function toggleCustomTopicInput() {
+        if (elSendTopicSelect.value === '__CUSTOM__') {
+          elCustomTopicGroup.style.display = 'block';
+        } else {
+          elCustomTopicGroup.style.display = 'none';
+        }
+      }
+
+      // 渲染消息列表（区分未读/已读）
+      function renderMessages() {
+        if (!cachedMessages || cachedMessages.length === 0) {
+          elMsgList.innerHTML = '<div class="empty-tip">暂无消息</div>';
+          return;
+        }
+
+        var html = '';
+        for (var i = 0; i < cachedMessages.length; i++) {
+          var msg = cachedMessages[i];
+          if (msg.event && msg.event !== 'message') {
+            continue;
+          }
+          if (isDismissed(msg.id)) {
+            continue;
+          }
+          if (config.activeTopic !== '__ALL__' && msg.topic !== config.activeTopic) {
+            continue;
+          }
+
+          var readFlag = isRead(msg.id);
+          var cardClass = readFlag ? 'msg-card msg-read' : 'msg-card';
+          var idAttr = msg.id ? ' data-msg-id="' + escapeHtml(msg.id) + '"' : '';
+
+          html += '<div class="' + cardClass + '"' + idAttr + '>';
+          html += '  <div class="msg-meta clearfix">';
+          if (!readFlag) {
+            html += '    <span class="badge-new">NEW</span>';
+          }
+          html += '    <span class="msg-topic">' + escapeHtml(msg.topic) + '</span>';
+          html += '    <div class="msg-right-meta">';
+          html += '      <span class="msg-time">' + formatTime(msg.time) + '</span>';
+          if (msg.id) {
+            html += '      <button type="button" class="btn-del-msg" data-id="' + escapeHtml(msg.id) + '">删除</button>';
+          }
+          html += '    </div>';
+          html += '  </div>';
+          if (msg.title) {
+            html += '  <div class="msg-title">' + escapeHtml(msg.title) + '</div>';
+          }
+          html += '  <div class="msg-body">' + escapeHtml(msg.message || '') + '</div>';
+          if (msg.click) {
+            html += '  <a class="msg-link" href="' + escapeHtml(msg.click) + '" target="_blank">打开链接 &raquo;</a>';
+          }
+          html += '</div>';
+        }
+
+        if (html === '') {
+          elMsgList.innerHTML = '<div class="empty-tip">当前列表为空</div>';
+        } else {
+          elMsgList.innerHTML = html;
+        }
+      }
+
+            // 标记单条消息为已读
+      function markMessageAsRead(msgId) {
+        if (!msgId || isRead(msgId)) {
+          return;
+        }
+        readIds.push(msgId);
+        saveReadIds();
+        renderMessages();
+      }
+
+      // 全部标为已读
+      function markAllAsRead() {
+        var markedCount = 0;
+        for (var i = 0; i < cachedMessages.length; i++) {
+          var m = cachedMessages[i];
+          if (isDismissed(m.id)) {
+            continue;
+          }
+          if (config.activeTopic !== '__ALL__' && m.topic !== config.activeTopic) {
+            continue;
+          }
+          if (m.id && !isRead(m.id)) {
+            readIds.push(m.id);
+            markedCount++;
+          }
+        }
+        if (markedCount === 0) {
+          setStatus('当前没有未读的新消息', false);
+          return;
+        }
+        saveReadIds();
+        renderMessages();
+        setStatus('已将 ' + markedCount + ' 条消息标为已读', false);
+      }
+
+      // 删除单条本地消息
+      function deleteSingleMessage(msgId) {
+        if (!msgId) return;
+        if (!isDismissed(msgId)) {
+          dismissedIds.push(msgId);
+          saveDismissedIds();
+        }
+        var nextList = [];
+        for (var i = 0; i < cachedMessages.length; i++) {
+          if (cachedMessages[i].id !== msgId) {
+            nextList.push(cachedMessages[i]);
+          }
+        }
+        cachedMessages = nextList;
+        renderMessages();
+        setStatus('已删除该条本地消息', false);
+      }
+
+      // 清空当前所有可见消息
+      function clearAllMessages() {
+        var visibleCount = 0;
+        for (var i = 0; i < cachedMessages.length; i++) {
+          var m = cachedMessages[i];
+          if (!isDismissed(m.id) && (config.activeTopic === '__ALL__' || m.topic === config.activeTopic)) {
+            visibleCount++;
+          }
+        }
+        if (visibleCount === 0) {
+          setStatus('当前没有可清空的消息', false);
+          return;
+        }
+        if (!window.confirm('确定要清空当前列表中的 ' + visibleCount + ' 条本地消息吗？（不影响服务器原始数据）')) {
+          return;
+        }
+
+        var nextList = [];
+        for (var j = 0; j < cachedMessages.length; j++) {
+          var msg = cachedMessages[j];
+          var matchFilter = (config.activeTopic === '__ALL__' || msg.topic === config.activeTopic);
+          if (matchFilter) {
+            if (msg.id && !isDismissed(msg.id)) {
+              dismissedIds.push(msg.id);
+            }
+          } else {
+            nextList.push(msg);
+          }
+        }
+        saveDismissedIds();
+        cachedMessages = nextList;
+        renderMessages();
+        setStatus('已清空当前列表消息', false);
+      }
+
+      // 拉取消息（带并发互斥锁与内存清理）
+      function fetchMessages() {
+        if (isFetching) {
+          return;
+        }
+        var list = getTopicList();
+        if (list.length === 0) {
+          setStatus('请先在设置中填写至少一个 Topic', true);
+          return;
+        }
+
+        var baseUrl = config.server.replace(/\/+$/, '');
+        var topicsPath = list.join(',');
+        var url = baseUrl + '/' + encodeURIComponent(topicsPath).replace(/%2C/g, ',') + '/json?poll=1&since=24h';
+
+        isFetching = true;
+        setStatus('正在刷新...', false);
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.timeout = 10000;
+
+        if (config.username || config.password) {
+          var token = encodeBase64(config.username + ':' + config.password);
+          if (token) {
+            xhr.setRequestHeader('Authorization', 'Basic ' + token);
+          }
+        }
+
+        function cleanupXhr() {
+          isFetching = false;
+          if (xhr) {
+            xhr.onreadystatechange = null;
+            xhr.ontimeout = null;
+            xhr = null;
+          }
+        }
+
+        xhr.onreadystatechange = function () {
+          if (!xhr || xhr.readyState !== 4) {
+            return;
+          }
+          var status = xhr.status;
+          var respText = xhr.responseText;
+          cleanupXhr();
+
+          if (status >= 200 && status < 300) {
+            parseNdjsonResponse(respText);
+            var now = new Date();
+            var timeStr = ('0' + now.getHours()).slice(-2) + ':' +
+                          ('0' + now.getMinutes()).slice(-2) + ':' +
+                          ('0' + now.getSeconds()).slice(-2);
+            setStatus('最后更新: ' + timeStr, false);
+          } else if (status === 401 || status === 403) {
+            setStatus('认证失败 (HTTP ' + status + ')，请检查账号密码', true);
+          } else if (status === 0) {
+            setStatus('网络请求失败，请检查服务器或 CORS 设置', true);
+          } else {
+            setStatus('请求错误: HTTP ' + status, true);
+          }
+        };
+
+        xhr.ontimeout = function () {
+          cleanupXhr();
+          setStatus('请求超时，请检查网络连接', true);
+        };
+
+        try {
+          xhr.send();
+        } catch (e) {
+          cleanupXhr();
+          setStatus('发送请求异常: ' + e.message, true);
+        }
+      }
+
+      // 发送消息
+      function sendMessage() {
+        var targetTopic = elSendTopicSelect.value;
+        if (targetTopic === '__CUSTOM__') {
+          targetTopic = elSendTopicCustom.value.replace(/^\s+|\s+$/g, '');
+        }
+        if (!targetTopic) {
+          setStatus('请选择或输入目标 Topic', true);
+          return;
+        }
+
+        var bodyText = elSendBody.value;
+        var titleText = elSendTitle.value.replace(/^\s+|\s+$/g, '');
+        if (!bodyText && !titleText) {
+          setStatus('请输入消息内容或标题', true);
+          return;
+        }
+
+        var baseUrl = config.server.replace(/\/+$/, '');
+        var url = baseUrl + '/' + encodeURIComponent(targetTopic);
+
+        elBtnDoSend.disabled = true;
+        elBtnDoSend.innerHTML = '发送中...';
+        setStatus('正在发送到 ' + targetTopic + ' ...', false);
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', url, true);
+        xhr.timeout = 10000;
+        xhr.setRequestHeader('Content-Type', 'text/plain; charset=utf-8');
+
+        if (titleText) {
+          try {
+            xhr.setRequestHeader('X-Title', titleText);
+          } catch (e) {
+            bodyText = '【' + titleText + '】\n' + bodyText;
+          }
+        }
+
+        if (config.username || config.password) {
+          var token = encodeBase64(config.username + ':' + config.password);
+          if (token) {
+            xhr.setRequestHeader('Authorization', 'Basic ' + token);
+          }
+        }
+
+        function cleanupSendXhr() {
+          elBtnDoSend.disabled = false;
+          elBtnDoSend.innerHTML = '立即发送';
+          if (xhr) {
+            xhr.onreadystatechange = null;
+            xhr.ontimeout = null;
+            xhr = null;
+          }
+        }
+
+        xhr.onreadystatechange = function () {
+          if (!xhr || xhr.readyState !== 4) {
+            return;
+          }
+          var status = xhr.status;
+          cleanupSendXhr();
+
+          if (status >= 200 && status < 300) {
+            elSendBody.value = '';
+            elSendTitle.value = '';
+            elSendPanel.style.display = 'none';
+            setStatus('消息发送成功', false);
+            setTimeout(function () {
+              fetchMessages();
+            }, 500);
+          } else if (status === 401 || status === 403) {
+            setStatus('发送失败：无权限或认证失败 (HTTP ' + status + ')', true);
+          } else {
+            setStatus('发送失败: HTTP ' + status, true);
+          }
+        };
+
+        xhr.ontimeout = function () {
+          cleanupSendXhr();
+          setStatus('发送超时，请重试', true);
+        };
+
+        try {
+          xhr.send(bodyText);
+        } catch (e) {
+          cleanupSendXhr();
+          setStatus('发送异常: ' + e.message, true);
+        }
+      }
+
+      function parseNdjsonResponse(text) {
+        if (!text) {
+          cachedMessages = [];
+          renderMessages();
+          return;
+        }
+
+        var lines = text.split('\n');
+        var msgs = [];
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i].replace(/^\s+|\s+$/g, '');
+          if (!line) continue;
+          try {
+            var obj = JSON.parse(line);
+            if (obj && obj.event === 'message') {
+              msgs.push(obj);
+            }
+          } catch (e) {}
+        }
+
+        msgs.sort(function (a, b) {
+          return (b.time || 0) - (a.time || 0);
+        });
+
+        cachedMessages = msgs;
+        renderMessages();
+      }
+
+      function resetTimer() {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+        var ms = parseInt(config.interval, 10);
+        if (ms > 0) {
+          pollTimer = setInterval(function () {
+            fetchMessages();
+          }, ms);
+        }
+      }
+
+      // 事件委托：处理删除按钮点击 & 点击消息卡片标记为已读
+      elMsgList.onclick = function (e) {
+        var target = e.target || window.event.srcElement;
+        if (!target) return;
+
+        // 1. 若点击的是删除按钮
+        if (target.className && target.className.indexOf('btn-del-msg') !== -1) {
+          var delId = target.getAttribute('data-id');
+          deleteSingleMessage(delId);
+          return;
+        }
+
+        // 2. 向上查找所属的 .msg-card 卡片并标记已读
+        var node = target;
+        while (node && node !== elMsgList) {
+          if (node.className && node.className.indexOf('msg-card') !== -1) {
+            var msgId = node.getAttribute('data-msg-id');
+            if (msgId && !isRead(msgId)) {
+              markMessageAsRead(msgId);
+            }
+            break;
+          }
+          node = node.parentNode;
+        }
+      };
+
+      elBtnMarkAllRead.onclick = function () {
+        markAllAsRead();
+      };
+
+      elBtnClearMsgs.onclick = function () {
+        clearAllMessages();
+      };
+
+            elBtnToggleSend.onclick = function () {
+        elSettingsPanel.style.display = 'none';
+        if (elSendPanel.style.display === 'block') {
+          elSendPanel.style.display = 'none';
+        } else {
+          if (config.activeTopic !== '__ALL__') {
+            elSendTopicSelect.value = config.activeTopic;
+            toggleCustomTopicInput();
+          }
+          elSendPanel.style.display = 'block';
+        }
+      };
+
+      elSendTopicSelect.onchange = function () {
+        toggleCustomTopicInput();
+      };
+
+      elBtnDoSend.onclick = function () {
+        sendMessage();
+      };
+
+      elBtnToggleSettings.onclick = function () {
+        elSendPanel.style.display = 'none';
+        if (elSettingsPanel.style.display === 'block') {
+          elSettingsPanel.style.display = 'none';
+        } else {
+          elSettingsPanel.style.display = 'block';
+        }
+      };
+
+      elBtnRefresh.onclick = function () {
+        fetchMessages();
+      };
+
+      elBtnSave.onclick = function () {
+        var srv = elInputServer.value.replace(/^\s+|\s+$/g, '');
+        if (!srv) srv = 'https://ntfy.sh';
+        config.server = srv;
+        config.topics = elInputTopics.value;
+        config.username = elInputUser.value;
+        config.password = elInputPass.value;
+
+        saveConfig();
+        rebuildTopicDropdown();
+        elSettingsPanel.style.display = 'none';
+        fetchMessages();
+        resetTimer();
+      };
+
+      elBtnClear.onclick = function () {
+        if (window.confirm('确定要清除本地保存的账号、密码、配置及所有已读/删除记录吗？')) {
+          try {
+            window.localStorage.removeItem(STORAGE_KEY);
+            window.localStorage.removeItem(DISMISSED_KEY);
+            window.localStorage.removeItem(READ_KEY);
+          } catch (e) {}
+          config.server = 'https://ntfy.sh';
+          config.topics = '';
+          config.username = '';
+          config.password = '';
+          config.activeTopic = '__ALL__';
+          dismissedIds = [];
+          readIds = [];
+          elInputServer.value = config.server;
+          elInputTopics.value = '';
+          elInputUser.value = '';
+          elInputPass.value = '';
+          cachedMessages = [];
+          rebuildTopicDropdown();
+          renderMessages();
+          setStatus('本地数据已全部清除', false);
+        }
+      };
+
+      elSelectTopic.onchange = function () {
+        config.activeTopic = elSelectTopic.value;
+        saveConfig();
+        renderMessages();
+      };
+
+      elSelectInterval.onchange = function () {
+        config.interval = parseInt(elSelectInterval.value, 10);
+        saveConfig();
+        resetTimer();
+      };
+
+      // 启动初始化
+      loadConfig();
+      if (getTopicList().length > 0) {
+        fetchMessages();
+        resetTimer();
+      } else {
+        elSettingsPanel.style.display = 'block';
+      }
+    })();
+  </script>
+</body>
+</html>
+
