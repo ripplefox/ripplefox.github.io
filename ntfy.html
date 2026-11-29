@@ -258,7 +258,117 @@
     .msg-body {
       font-size: 15px;
       color: #2d3748;
-      white-space: pre-wrap;
+      white-space: normal;
+      word-wrap: break-word;
+    }
+    /* Markdown 渲染样式 */
+    .md > *:first-child {
+      margin-top: 0;
+    }
+    .md > *:last-child {
+      margin-bottom: 0;
+    }
+    .md p {
+      margin: 0 0 8px;
+    }
+    .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 {
+      margin: 10px 0 6px;
+      color: #1a202c;
+      line-height: 1.3;
+      font-weight: bold;
+    }
+    .md h1 { font-size: 20px; }
+    .md h2 { font-size: 18px; }
+    .md h3 { font-size: 17px; }
+    .md h4 { font-size: 16px; }
+    .md h5 { font-size: 15px; }
+    .md h6 { font-size: 14px; color: #4a5568; }
+    .md ul, .md ol {
+      margin: 0 0 8px;
+      padding-left: 22px;
+    }
+    .md li {
+      margin: 2px 0;
+    }
+    .md li > p {
+      margin: 0;
+    }
+    .md code {
+      background-color: #edf2f7;
+      color: #2b6cb0;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-family: Menlo, Consolas, "Courier New", monospace;
+      font-size: 13px;
+      word-break: break-word;
+    }
+    .md pre {
+      background-color: #1a202c;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 5px;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 8px 0;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .md pre code {
+      background: none;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+    }
+    .md blockquote {
+      border-left: 3px solid #cbd5e0;
+      margin: 8px 0;
+      padding: 2px 0 2px 10px;
+      color: #4a5568;
+      background-color: #f8fafc;
+    }
+    .md blockquote > *:last-child {
+      margin-bottom: 0;
+    }
+    .md a {
+      color: #2c7a7b;
+      text-decoration: underline;
+    }
+    .md img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+    }
+    .md hr {
+      border: none;
+      border-top: 1px solid #e2e8f0;
+      margin: 10px 0;
+    }
+    .md table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 8px 0;
+      font-size: 14px;
+      display: block;
+      overflow-x: auto;
+    }
+    .md th, .md td {
+      border: 1px solid #e2e8f0;
+      padding: 5px 8px;
+      text-align: left;
+    }
+    .md th {
+      background-color: #f7fafc;
+      font-weight: bold;
+    }
+    .msg-read .md code {
+      background-color: #e2e8f0;
+    }
+    .msg-read .md h1, .msg-read .md h2, .msg-read .md h3,
+    .msg-read .md h4, .msg-read .md h5, .msg-read .md h6 {
+      color: #4a5568;
+    }
+    .msg-read .md blockquote {
+      background-color: #f1f5f9;
     }
     .msg-read .msg-body {
       color: #718096;
@@ -444,6 +554,229 @@
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#039;');
+      }
+
+      // ---------- Markdown 渲染（纯前端实现，无外部依赖） ----------
+
+      // 过滤不安全的链接协议
+      function safeUrl(url) {
+        if (!url) return '';
+        var u = String(url).trim();
+        if (/^(https?:|mailto:|tel:)/i.test(u)) {
+          return u;
+        }
+        if (/^[.#/]/.test(u)) {
+          return u;
+        }
+        return '';
+      }
+
+      // 行内 Markdown：**粗体**、*斜体*、~~删除~~、`代码`、链接、图片、自动链接
+      function mdInline(text) {
+        var str = String(text === null || text === undefined ? '' : text);
+        var codes = [];
+        var links = [];
+
+        // 1. 提取行内代码
+        str = str.replace(/`([^`\n]+)`/g, function (m, c) {
+          codes.push(c);
+          return '\u0001C' + (codes.length - 1) + '\u0001';
+        });
+
+        // 2. HTML 转义（占位符不受影响）
+        str = escapeHtml(str);
+
+        // 3. 图片
+        str = str.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, url) {
+          var u = safeUrl(url);
+          var html = u
+            ? '<img src="' + escapeHtml(u) + '" alt="' + escapeHtml(alt) + '">'
+            : escapeHtml(alt);
+          links.push(html);
+          return '\u0001L' + (links.length - 1) + '\u0001';
+        });
+
+        // 4. 链接
+        str = str.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, t, url) {
+          var u = safeUrl(url);
+          var html = u
+            ? '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(t) + '</a>'
+            : escapeHtml(t);
+          links.push(html);
+          return '\u0001L' + (links.length - 1) + '\u0001';
+        });
+
+        // 5. 裸链接自动识别
+        str = str.replace(/(^|[\s(])((?:https?:\/\/)[^\s<)]+)/g, function (m, pre, url) {
+          return pre + '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + '</a>';
+        });
+
+        // 6. 强调
+        str = str.replace(/\*\*([^\n]+?)\*\*/g, '<strong>$1</strong>');
+        str = str.replace(/__([^\n]+?)__/g, '<strong>$1</strong>');
+        str = str.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+        str = str.replace(/_([^_\n]+)_/g, '<em>$1</em>');
+        str = str.replace(/~~([^\n]+?)~~/g, '<del>$1</del>');
+
+        // 7. 还原占位符
+        str = str.replace(/\u0001C(\d+)\u0001/g, function (m, n) {
+          return '<code>' + escapeHtml(codes[parseInt(n, 10)]) + '</code>';
+        });
+        str = str.replace(/\u0001L(\d+)\u0001/g, function (m, n) {
+          return links[parseInt(n, 10)];
+        });
+
+        return str;
+      }
+
+      function isMdBlockStart(line) {
+        return /^\s{0,3}(#{1,6}\s|```|>|[-*+]\s|\d+[.)]\s|(-{3,}|\*{3,}|_{3,})\s*$)/.test(line);
+      }
+
+      function splitMdTableRow(row) {
+        var s = String(row).replace(/^\s*\|/, '').replace(/\|\s*$/, '');
+        var parts = s.split('|');
+        var cells = [];
+        for (var i = 0; i < parts.length; i++) {
+          cells.push(parts[i].replace(/^\s+|\s+$/g, ''));
+        }
+        return cells;
+      }
+
+      // 块级 Markdown 解析
+      function renderMarkdown(src) {
+        var raw = String(src === null || src === undefined ? '' : src);
+        var lines = raw.replace(/\r\n?/g, '\n').split('\n');
+        var out = [];
+        var i = 0;
+
+        while (i < lines.length) {
+          var trimmed = lines[i].replace(/^\s+|\s+$/g, '');
+
+          if (!trimmed) {
+            i++;
+            continue;
+          }
+
+          // 围栏代码块
+          var fence = trimmed.match(/^```(.*)$/);
+          if (fence) {
+            var lang = (fence[1] || '').replace(/^\s+|\s+$/g, '');
+            var codeLines = [];
+            i++;
+            while (i < lines.length && !/^\s*```/.test(lines[i])) {
+              codeLines.push(lines[i]);
+              i++;
+            }
+            if (i < lines.length) {
+              i++;
+            }
+            out.push('<pre><code' + (lang ? ' class="language-' + escapeHtml(lang) + '"' : '') + '>' +
+              escapeHtml(codeLines.join('\n')) + '</code></pre>');
+            continue;
+          }
+
+          // 标题
+          var h = trimmed.match(/^(#{1,6})\s+(.*)$/);
+          if (h) {
+            var lvl = h[1].length;
+            out.push('<h' + lvl + '>' + mdInline(h[2].replace(/^\s+|\s+$/g, '')) + '</h' + lvl + '>');
+            i++;
+            continue;
+          }
+
+          // 分隔线
+          if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+            out.push('<hr>');
+            i++;
+            continue;
+          }
+
+          // 引用
+          if (/^>\s?/.test(trimmed)) {
+            var quoteLines = [];
+            while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+              quoteLines.push(lines[i].replace(/^\s*>\s?/, ''));
+              i++;
+            }
+            out.push('<blockquote>' + renderMarkdown(quoteLines.join('\n')) + '</blockquote>');
+            continue;
+          }
+
+          // 表格
+          if (trimmed.charAt(0) === '|' && i + 1 < lines.length &&
+              /^\s*\|?[\s:\-|]+\|[\s:\-|]*$/.test(lines[i + 1]) && lines[i + 1].indexOf('-') !== -1) {
+            var head = splitMdTableRow(trimmed);
+            i += 2;
+            var rows = [];
+            while (i < lines.length && lines[i].replace(/^\s+|\s+$/g, '').charAt(0) === '|') {
+              rows.push(splitMdTableRow(lines[i]));
+              i++;
+            }
+            var table = '<table><thead><tr>';
+            for (var c = 0; c < head.length; c++) {
+              table += '<th>' + mdInline(head[c]) + '</th>';
+            }
+            table += '</tr></thead><tbody>';
+            for (var r = 0; r < rows.length; r++) {
+              table += '<tr>';
+              for (var c2 = 0; c2 < rows[r].length; c2++) {
+                table += '<td>' + mdInline(rows[r][c2]) + '</td>';
+              }
+              table += '</tr>';
+            }
+            table += '</tbody></table>';
+            out.push(table);
+            continue;
+          }
+
+          // 列表
+          var isUl = /^[-*+]\s+/.test(trimmed);
+          var isOl = /^\d+[.)]\s+/.test(trimmed);
+          if (isUl || isOl) {
+            var items = [];
+            while (i < lines.length) {
+              var t = lines[i].replace(/^\s+|\s+$/g, '');
+              var mu = t.match(/^[-*+]\s+(.*)$/);
+              var mo = t.match(/^\d+[.)]\s+(.*)$/);
+              if (isOl && mo) {
+                items.push(mo[1]);
+                i++;
+              } else if (isUl && mu) {
+                items.push(mu[1]);
+                i++;
+              } else if (items.length && t && !isMdBlockStart(t) &&
+                         !/^[-*+]\s/.test(t) && !/^\d+[.)]\s/.test(t)) {
+                items[items.length - 1] += '\n' + t;
+                i++;
+              } else {
+                break;
+              }
+            }
+            var listHtml = isOl ? '<ol>' : '<ul>';
+            for (var k = 0; k < items.length; k++) {
+              listHtml += '<li>' + mdInline(items[k]).replace(/\n/g, '<br>') + '</li>';
+            }
+            listHtml += isOl ? '</ol>' : '</ul>';
+            out.push(listHtml);
+            continue;
+          }
+
+          // 段落
+          var para = [];
+          while (i < lines.length) {
+            var pt = lines[i].replace(/^\s+|\s+$/g, '');
+            if (!pt) break;
+            if (para.length && (isMdBlockStart(lines[i]) || pt.charAt(0) === '|')) break;
+            para.push(pt);
+            i++;
+          }
+          if (para.length) {
+            out.push('<p>' + mdInline(para.join('\n')).replace(/\n/g, '<br>') + '</p>');
+          }
+        }
+
+        return out.join('\n');
       }
 
       function formatTime(unixTimestamp) {
@@ -634,9 +967,9 @@
           html += '    </div>';
           html += '  </div>';
           if (msg.title) {
-            html += '  <div class="msg-title">' + escapeHtml(msg.title) + '</div>';
+            html += '  <div class="msg-title md">' + renderMarkdown(msg.title) + '</div>';
           }
-          html += '  <div class="msg-body">' + escapeHtml(msg.message || '') + '</div>';
+          html += '  <div class="msg-body md">' + renderMarkdown(msg.message || '') + '</div>';
           if (msg.click) {
             html += '  <a class="msg-link" href="' + escapeHtml(msg.click) + '" target="_blank">打开链接 &raquo;</a>';
           }
@@ -956,7 +1289,16 @@
           return;
         }
 
-        // 2. 向上查找所属的 .msg-card 卡片并标记已读
+        // 2. 若点击的是消息中的链接，不触发重绘，避免打断链接跳转
+        var linkNode = target;
+        while (linkNode && linkNode !== elMsgList) {
+          if (linkNode.tagName && linkNode.tagName.toLowerCase() === 'a') {
+            return;
+          }
+          linkNode = linkNode.parentNode;
+        }
+
+        // 3. 向上查找所属的 .msg-card 卡片并标记已读
         var node = target;
         while (node && node !== elMsgList) {
           if (node.className && node.className.indexOf('msg-card') !== -1) {
